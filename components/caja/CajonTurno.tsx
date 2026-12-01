@@ -1,18 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import type { GastoCaja, TurnoCaja } from '@/lib/api';
+import type { GastoCaja, MetodoPago, TurnoCaja } from '@/lib/api';
 import { SidePanel } from '@/components/admin/salon/SidePanel';
 import { CANALES, duracion, hora, soles } from '@/components/admin/caja/fechas';
 
 type Filtro = 'todo' | 'cobros' | 'gastos';
 
 type Movimiento =
-  | { tipo: 'cobro'; id: string; fecha: string; titulo: string; etiqueta: string | null; detalle: string; monto: string }
+  | { tipo: 'cobro'; id: string; fecha: string; titulo: string; etiqueta: string | null; metodo: string; detalle: string; monto: string }
   | { tipo: 'gasto'; id: string; fecha: string; gasto: GastoCaja };
 
 /** Cobros, gastos y arqueo del turno: se consultan, no se operan, así que viven en un panel aparte. */
-export function CajonTurno({ open, turno, ahora, onClose, onGasto, onEditarGasto, onEliminarGasto, onCerrarTurno }: {
+export function CajonTurno({ open, turno, ahora, onClose, onGasto, onEditarGasto, onEliminarGasto, onCambiarMetodo, onCerrarTurno }: {
   open: boolean;
   turno: TurnoCaja;
   ahora: string;
@@ -20,9 +20,13 @@ export function CajonTurno({ open, turno, ahora, onClose, onGasto, onEditarGasto
   onGasto: () => void;
   onEditarGasto: (g: GastoCaja) => void;
   onEliminarGasto: (g: GastoCaja) => void;
+  /** Corrige el método de un cobro del turno abierto (p. ej. se marcó Yape y fue efectivo). */
+  onCambiarMetodo: (pagoId: string, metodo: MetodoPago) => Promise<void>;
   onCerrarTurno: () => void;
 }) {
   const [filtro, setFiltro] = useState<Filtro>('todo');
+  const [corrigiendo, setCorrigiendo] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
   const canal = turno.porCanal ?? { efectivo: '0.00', tarjeta: '0.00', yape_plin: '0.00', transferencia: '0.00' };
   const pagos = turno.pagos ?? [];
   const gastos = turno.gastos ?? [];
@@ -34,6 +38,7 @@ export function CajonTurno({ open, turno, ahora, onClose, onGasto, onEditarGasto
       fecha: p.fechaPago,
       titulo: p.mesaNumero != null ? `Mesa ${p.mesaNumero}` : p.nombreCliente || 'Cliente',
       etiqueta: p.visitaTipo === 'llevar' ? 'Para llevar' : p.visitaTipo === 'delivery' ? 'Delivery' : null,
+      metodo: p.metodoPago,
       detalle: CANALES.find((c) => c.key === p.metodoPago)?.label ?? p.metodoPago,
       monto: p.montoTotal,
     })),
@@ -115,9 +120,55 @@ export function CajonTurno({ open, turno, ahora, onClose, onGasto, onEditarGasto
                       <span className="min-w-0">
                         <span className="font-semibold text-[var(--ink)]">{m.titulo}</span>
                         {m.etiqueta && <span className="ml-1.5 rounded bg-[#ECEBE6] px-1.5 py-px text-[11px] font-semibold text-[var(--pizarra)]">{m.etiqueta}</span>}
-                        <span className="block text-[12px] text-[var(--pizarra)]">{m.detalle}</span>
+                        <span className="block text-[12px] text-[var(--pizarra)]">
+                          {m.detalle} ·{' '}
+                          <button
+                            type="button"
+                            onClick={() => setCorrigiendo(corrigiendo === m.id ? null : m.id)}
+                            aria-expanded={corrigiendo === m.id}
+                            className="font-medium text-[var(--tinta)] hover:underline"
+                          >
+                            {corrigiendo === m.id ? 'Cancelar' : 'Cambiar método'}
+                          </button>
+                        </span>
                       </span>
                       <span className="text-right font-semibold text-[var(--ink)] tabular-nums">{soles(m.monto)}</span>
+                      {corrigiendo === m.id && (
+                        <div role="radiogroup" aria-label={`Método de pago de ${m.titulo}`} className="col-span-3 flex flex-wrap gap-1.5 pl-[54px]">
+                          {CANALES.map((c) => {
+                            const actual = c.key === m.metodo;
+                            return (
+                              <button
+                                key={c.key}
+                                type="button"
+                                role="radio"
+                                aria-checked={actual}
+                                disabled={guardando}
+                                onClick={async () => {
+                                  if (actual) { setCorrigiendo(null); return; }
+                                  setGuardando(true);
+                                  try {
+                                    await onCambiarMetodo(m.id, c.key);
+                                    setCorrigiendo(null);
+                                  } catch {
+                                    // El aviso de error lo muestra la página; el selector queda abierto.
+                                  } finally {
+                                    setGuardando(false);
+                                  }
+                                }}
+                                className={[
+                                  'h-8 rounded-lg border px-2.5 text-[12.5px] font-semibold disabled:opacity-50',
+                                  actual
+                                    ? 'border-[var(--tinta)] bg-[var(--tinta-tint)] text-[var(--tinta)]'
+                                    : 'border-[var(--linea)] bg-white text-[var(--ink)] hover:bg-[var(--piedra)]',
+                                ].join(' ')}
+                              >
+                                {c.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </>
                   ) : (
                     <>

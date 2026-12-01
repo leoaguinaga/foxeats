@@ -226,6 +226,8 @@ export const api = {
       apiFetch<any>(`/cash/shift/expense/${id}`, { method: 'PATCH', body: JSON.stringify({ monto, motivo }) }),
     eliminarGasto: (id: string) =>
       apiFetch<any>(`/cash/shift/expense/${id}`, { method: 'DELETE' }),
+    cambiarMetodoPago: (pagoId: string, metodoPago: MetodoPago) =>
+      apiFetch<PagoCaja>(`/cash/payments/${pagoId}`, { method: 'PATCH', body: JSON.stringify({ metodoPago }) }),
     visitasParaCobrar: () => apiFetch<VisitaResumen[]>('/cash/visits-to-collect'),
     masPedidos: () => apiFetch<string[]>('/cash/mas-pedidos'),
     detalleVisita: (visitaId: string) => apiFetch<DetalleVisitaCaja>(`/cash/visits/${visitaId}`),

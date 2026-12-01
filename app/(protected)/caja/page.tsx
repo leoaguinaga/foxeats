@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { api, TurnoCaja, VisitaResumen, DetalleVisitaCaja, GastoCaja } from '@/lib/api';
+import { api, TurnoCaja, VisitaResumen, DetalleVisitaCaja, GastoCaja, MetodoPago } from '@/lib/api';
 import { PlatoCarta } from '@/lib/types';
 import { AbrirTurno } from '@/components/caja/AbrirTurno';
 import { hora, soles } from '@/components/admin/caja/fechas';
@@ -117,6 +117,17 @@ export default function CajaPage() {
     }
   }
 
+  async function handleCambiarMetodo(pagoId: string, metodo: MetodoPago) {
+    try {
+      await api.caja.cambiarMetodoPago(pagoId, metodo);
+      toast.success('Método de pago corregido');
+      fetchDatos();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'No se pudo cambiar el método de pago');
+      throw err;
+    }
+  }
+
   if (turno === undefined || cargando) {
     return <div className="flex h-64 items-center justify-center text-[var(--pizarra)]">Cargando…</div>;
   }
@@ -204,6 +215,7 @@ export default function CajaPage() {
         onGasto={() => { setMostrarCajon(false); setMostrarGasto(true); }}
         onEditarGasto={(g) => { setMostrarCajon(false); setGastoAEditar(g); setMostrarGasto(true); }}
         onEliminarGasto={handleEliminarGasto}
+        onCambiarMetodo={handleCambiarMetodo}
         onCerrarTurno={() => { setMostrarCajon(false); setMostrarCierre(true); }}
       />
 
